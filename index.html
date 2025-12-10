@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Shadow Switch — single-file puzzle prototype</title>
+<style>
+  :root{
+    --bg:#0f1724;
+    --panel:#0b1220;
+    --accent:#7c5cff;
+    --muted:#9aa4b2;
+    --cell:#e6eef8;
+    --shadow: rgba(8,10,14,0.85);
+    --guess: rgba(35,197,139,0.95);
+    --wrong: rgba(255,90,90,0.9);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: linear-gradient(180deg,#071024 0%, #071827 60%);
+    color: #dbe7ff;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:28px;
+  }
+  .card{
+    width:920px;
+    max-width:calc(100% - 40px);
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border: 1px solid rgba(255,255,255,0.03);
+    border-radius:14px;
+    padding:22px;
+    box-shadow: 0 8px 30px rgba(2,6,23,0.6), inset 0 1px 0 rgba(255,255,255,0.02);
+    display:grid;
+    grid-template-columns: 360px 1fr;
+    gap:18px;
+  }
+  .left{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    align-items:center;
+  }
+  .gridwrap{
+    background: linear-gradient(180deg,#0b1630, #071023);
+    padding:12px;
+    border-radius:10px;
+    border:1px solid rgba(255,255,255,0.03);
+  }
+  .grid{
+    display:grid;
+    width:320px;
+    height:320px;
+    grid-template-columns: repeat(6,1fr);
+    grid-template-rows: repeat(6,1fr);
+    gap:6px;
+  }
+  .cell{
+    background: linear-gradient(180deg,#e9f3ff,#dbe7ff);
+    border-radius:6px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-weight:700;
+    color:#0b1220;
+    position:relative;
+    cursor:pointer;
+    transition:transform .12s ease;
+    user-select:none;
+  }
+  .cell:active{ transform: scale(.98); }
+  .cell .overlay{
+    position:absolute;
+    inset:0;
+    border-radius:6px;
+    pointer-events:none;
+  }
+  .cell .shadow{
+    background: var(--shadow);
+    opacity:0.0;
+    transition: opacity .22s ease;
+  }
+  .cell.guess{ box-shadow: inset 0 0 0 4px rgba(35,197,139,0.12); background: linear-gradient(180deg,#dff9ef,#d6f3e8); }
+  .cell.correct{ background: linear-gradient(180deg,#dff7e9,#c7f2d6); box-shadow: inset 0 0 0 3px rgba(35,197,139,.2); }
+  .cell.wrong{ background: linear-gradient(180deg,#ffecec,#ffd6d6); box-shadow: inset 0 0 0 3px rgba(255,90,90,.15); }
+  .controls{
+    display:flex;
+    gap:8px;
+    align-items:center;
+    justify-content:center;
+    margin-top:8px;
+  }
+  button{
+    background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+    border:1px solid rgba(255,255,255,0.04);
+    color:var(--muted);
+    padding:10px 14px;
+    border-radius:10px;
+    cursor:pointer;
+    font-weight:600;
+    transition: all .16s ease;
+  }
+  button.primary{
+    background: linear-gradient(180deg,var(--accent), #5d3fe8);
+    color:white;
+    border:none;
+    box-shadow: 0 6px 18px rgba(124,92,255,0.22);
+  }
+  button:hover{ transform: translateY(-2px); }
+  .topbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    width:100%;
+  }
+  .title{
+    font-size:18px;
+    font-weight:700;
+  }
+  .muted{ color:var(--muted); font-size:13px; }
+  .right{
+    padding:12px 6px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .panel{
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:10px;
+    padding:12px;
+    border:1px solid rgba(255,255,255,0.03);
+  }
+  .directions{
+    display:flex;
+    gap:8px;
+    justify-content:center;
+    padding:6px;
+  }
+  .dirbtn{
+    width:54px;
+    height:42px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    border-radius:8px;
+    font-weight:700;
+    color:var(--muted);
+    border:1px solid rgba(255,255,255,0.03);
+    cursor:pointer;
+  }
+  .dirbtn.active{ background:rgba(255,255,255,0.02); color:var(--cell); box-shadow: inset 0 -4px 0 rgba(255,255,255,0.02); }
+  .stats{ display:flex; gap:8px; align-items:center; justify-content:space-between; }
+  .hint{
+    display:flex;
+    gap:8px;
+    align-items:center;
+    justify-content:flex-start;
+  }
+  .footer{
+    font-size:13px;
+    color:var(--muted);
+    display:flex;
+    gap:8px;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .message{
+    padding:8px 10px;
+    border-radius:8px;
+    text-align:center;
+    font-weight:700;
+  }
+  .message.win{ background: linear-gradient(90deg,#dff7e9,#baf2d2); color:#083b1c; }
+  .message.lose{ background: linear-gradient(90deg,#ffdcdc,#ffc6c6); color:#3b0b0b; }
+  @media(max-width:880px){
+    .card{ grid-template-columns: 1fr; }
+    .left{ order:2 }
+    .right{ order:1 }
+  }
+</style>
+</head>
+<body>
+  <div class="card" role="application" aria-label="Shadow Switch puzzle">
+    <div class="left">
+      <div class="topbar" style="width:100%;">
+        <div>
+          <div class="title">Shadow Switch</div>
+          <div class="muted">Rotate the light, read shadows, find the hidden tiles.</div>
+        </div>
+        <div style="text-align:right">
+          <div class="muted">Grid: <strong>6×6</strong></div>
+          <div class="muted">Hidden tiles: <strong id="hidden-count">3</strong></div>
+        </div>
+      </div>
+
+      <div class="gridwrap" aria-hidden="false">
+        <div id="grid" class="grid" role="grid" aria-label="Puzzle grid"></div>
+      </div>
+
+      <div class="controls">
+        <button id="btnHint">Hint</button>
+        <button id="btnReveal">Reveal</button>
+        <button id="btnReset">Restart</button>
+        <button id="btnSubmit" class="primary">Submit</button>
+      </div>
+
+      <div style="width:100%; display:flex; justify-content:space-between; margin-top:10px;">
+        <div class="muted">Guesses: <strong id="guesses">0</strong></div>
+        <div id="messageArea" style="min-width:170px;"></div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="panel">
+        <div class="muted">Light direction</div>
+        <div class="directions" role="toolbar" aria-label="Light direction">
+          <div class="dirbtn active" data-dir="N" id="dirN">N ↑</div>
+          <div class="dirbtn" data-dir="E" id="dirE">E →</div>
+          <div class="dirbtn" data-dir="S" id="dirS">S ↓</div>
+          <div class="dirbtn" data-dir="W" id="dirW">W ←</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div class="muted">How to play</div>
+            <div style="font-weight:700; margin-top:6px;">Use shadow projections to deduce hidden tiles. Click cells to mark guesses.</div>
+          </div>
+        </div>
+        <hr style="margin:12px 0; border:none; border-top:1px solid rgba(255,255,255,0.03)" />
+        <div class="muted">
+          Shadows: dark long projections from mystery tiles in the active light direction.<br/>
+          You can toggle all 4 directions to gather information. Use Hint or Reveal if stuck.
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="stats">
+          <div>
+            <div class="muted">Attempts</div>
+            <div style="font-weight:800; font-size:18px;" id="attempts">0</div>
+          </div>
+          <div>
+            <div class="muted">Difficulty</div>
+            <select id="difficulty" style="padding:6px 10px; border-radius:8px; background:transparent; color:var(--muted);">
+              <option value="2">Easy (2)</option>
+              <option value="3" selected>Normal (3)</option>
+              <option value="4">Hard (4)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="muted">Tips</div>
+        <ul style="margin:8px 0 0 18px; color:var(--muted)">
+          <li>Tiles cast shadows outward from the light.</li>
+          <li>Intersecting shadows suggest hidden tiles near overlap lines.</li>
+          <li>Use fewer guesses than the number of hidden tiles to increase score.</li>
+        </ul>
+      </div>
+
+      <div class="footer muted">
+        <div>Prototype — single-file</div>
+        <div>Made for you ✨</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* Shadow Switch — single-file prototype
+   Notes:
+   - Grid size 6x6
+   - Hidden tiles are single cells
+   - Shadows: for each hidden cell, all cells in the ray from that cell outward to grid edge (in chosen direction) are shaded.
+   - Player toggles guesses by clicking cells. Submit checks exact match (order doesn't matter).
+   - This prototype intentionally keeps logic simple for clarity and single-file hosting.
+*/
+
+const GRID = 6;
+let hidden = new Set();   // set of "r,c" strings
+let guesses = new Set();
+let direction = 'N';
+let attempts = 0;
+
+const gridEl = document.getElementById('grid');
+const hiddenCountEl = document.getElementById('hidden-count');
+const guessesEl = document.getElementById('guesses');
+const attemptsEl = document.getElementById('attempts');
+const messageArea = document.getElementById('messageArea');
+const difficultySel = document.getElementById('difficulty');
+
+function coordKey(r,c){ return r+','+c; }
+function parseKey(k){ const [r,c] = k.split(',').map(Number); return {r,c}; }
+
+function makeGrid(){
+  gridEl.innerHTML = '';
+  for(let r=0;r<GRID;r++){
+    for(let c=0;c<GRID;c++){
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.setAttribute('data-r', r);
+      cell.setAttribute('data-c', c);
+      cell.setAttribute('role','button');
+      cell.setAttribute('aria-label', `Cell ${r+1}, ${c+1}`);
+      const overlay = document.createElement('div');
+      overlay.className = 'overlay';
+      const shade = document.createElement('div');
+      shade.className = 'shadow';
+      shade.style.opacity = '0';
+      overlay.appendChild(shade);
+      cell.appendChild(overlay);
+
+      cell.addEventListener('click', ()=> {
+        toggleGuess(r,c);
+      });
+
+      gridEl.appendChild(cell);
+    }
+  }
+}
+
+function randInt(n){ return Math.floor(Math.random()*n); }
+
+function newPuzzle(){
+  hidden.clear();
+  guesses.clear();
+  direction = 'N';
+  document.querySelectorAll('.dirbtn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('dirN').classList.add('active');
+  // choose count based on difficulty
+  const count = Math.max(1, parseInt(difficultySel.value,10) || 3);
+  hiddenCountEl.textContent = count;
+  // place random hidden tiles
+  while(hidden.size < count){
+    const r = randInt(GRID);
+    const c = randInt(GRID);
+    hidden.add(coordKey(r,c));
+  }
+  // reset UI
+  updateGrid();
+  attempts = 0;
+  attemptsEl.textContent = attempts;
+  guessesEl.textContent = 0;
+  messageArea.innerHTML = '';
+}
+
+function setDirection(dir){
+  direction = dir;
+  document.querySelectorAll('.dirbtn').forEach(b=>b.classList.toggle('active', b.dataset.dir === dir));
+  updateGrid();
+}
+
+function computeShadows(dir){
+  // returns set of keys that are in shadow for this direction
+  const s = new Set();
+  hidden.forEach(k=>{
+    const {r,c} = parseKey(k);
+    if(dir === 'N'){
+      // shadow goes up (decreasing r) from r-1 to 0
+      for(let rr = r-1; rr>=0; rr--) s.add(coordKey(rr,c));
+    } else if(dir === 'S'){
+      for(let rr = r+1; rr<GRID; rr++) s.add(coordKey(rr,c));
+    } else if(dir === 'W'){
+      for(let cc = c-1; cc>=0; cc--) s.add(coordKey(r,cc));
+    } else { // E
+      for(let cc = c+1; cc<GRID; cc++) s.add(coordKey(r,cc));
+    }
+  });
+  // Additionally show the cell containing the hidden tile as faint (not shadow) so players can infer center sometimes by overlap — but to preserve mystery we keep it not shaded.
+  return s;
+}
+
+function updateGrid(showAnswer=false){
+  const shadows = computeShadows(direction);
+  const cells = gridEl.querySelectorAll('.cell');
+  cells.forEach(cell=>{
+    const r = parseInt(cell.dataset.r,10);
+    const c = parseInt(cell.dataset.c,10);
+    const key = coordKey(r,c);
+    cell.classList.remove('guess','correct','wrong');
+    // overlay shadow
+    const shade = cell.querySelector('.shadow');
+    if(shadows.has(key)){
+      shade.style.opacity = '1';
+      shade.style.background = 'linear-gradient(0deg, rgba(2,6,10,0.88), rgba(8,12,18,0.85))';
+    } else {
+      shade.style.opacity = '0';
+    }
+    // mark guesses visually
+    if(guesses.has(key)){
+      cell.classList.add('guess');
+    }
+    // optionally reveal answers
+    if(showAnswer && hidden.has(key)){
+      cell.classList.add('correct');
+      // remove shadow overlay to show reveal clearly
+      const overlay = cell.querySelector('.overlay');
+      if(overlay) overlay.style.boxShadow = 'inset 0 0 0 2px rgba(255,255,255,0.02)';
+    }
+  });
+}
+
+function toggleGuess(r,c){
+  const key = coordKey(r,c);
+  if(guesses.has(key)) guesses.delete(key);
+  else {
+    // allow guesses up to hidden count + 2
+    const limit = Math.max(8, parseInt(difficultySel.value,10) + 3);
+    if(guesses.size >= limit){
+      showMessage('Too many guesses (limit: ' + limit + ')', 'lose');
+      return;
+    }
+    guesses.add(key);
+  }
+  guessesEl.textContent = guesses.size;
+  updateGrid();
+}
+
+function showMessage(text, type){
+  messageArea.innerHTML = `<div class="message ${type || ''}">${text}</div>`;
+  setTimeout(()=> {
+    // keep for 3 seconds unless it's a reveal
+    if(type !== 'win' && type !== 'lose') messageArea.innerHTML = '';
+  }, 3000);
+}
+
+function submit(){
+  attempts++;
+  attemptsEl.textContent = attempts;
+  // Check: player wins if guesses match hidden exactly
+  const hiddenArr = Array.from(hidden).sort();
+  const guessesArr = Array.from(guesses).sort();
+  // If player marked more or fewer than hidden count, immediate fail (but show wrong cells)
+  let correct = false;
+  if(hidden.size === guesses.size){
+    correct = hiddenArr.every((v,i)=> v === guessesArr[i]);
+  } else {
+    correct = false;
+  }
+
+  if(correct){
+    showMessage('Nice! You found them!', 'win');
+    // mark correct cells
+    gridEl.querySelectorAll('.cell').forEach(cell=>{
+      const key = coordKey(parseInt(cell.dataset.r,10), parseInt(cell.dataset.c,10));
+      if(hidden.has(key)) {
+        cell.classList.add('correct');
+        cell.classList.remove('guess');
+      } else if(guesses.has(key) && !hidden.has(key)){
+        cell.classList.add('wrong');
+      }
+    });
+  } else {
+    showMessage('Not quite — keep trying or use Reveal to see the answer.', 'lose');
+    // mark guesses wrong/correct visually
+    gridEl.querySelectorAll('.cell').forEach(cell=>{
+      const key = coordKey(parseInt(cell.dataset.r,10), parseInt(cell.dataset.c,10));
+      cell.classList.remove('correct','wrong');
+      if(guesses.has(key)){
+        if(hidden.has(key)) cell.classList.add('correct');
+        else cell.classList.add('wrong');
+      } else {
+        // leave it
+      }
+    });
+  }
+}
+
+function reveal(){
+  // show the hidden tiles and disable further guessing for clarity
+  showMessage('Answer revealed — hidden tiles shown in green.', '');
+  updateGrid(true);
+}
+
+function hint(){
+  // reveal one hidden tile (not already revealed or guessed)
+  const remaining = Array.from(hidden).filter(k => !guesses.has(k));
+  if(remaining.length === 0){
+    showMessage('No hints left — you have guessed all hidden tiles or they are revealed.', 'lose');
+    return;
+  }
+  const pick = remaining[randInt(remaining.length)];
+  guesses.add(pick);
+  guessesEl.textContent = guesses.size;
+  showMessage('Hint: one tile marked as a guess.', '');
+  updateGrid();
+}
+
+// wire UI
+document.getElementById('btnReset').addEventListener('click', ()=> newPuzzle());
+document.getElementById('btnSubmit').addEventListener('click', ()=> submit());
+document.getElementById('btnReveal').addEventListener('click', ()=> reveal());
+document.getElementById('btnHint').addEventListener('click', ()=> hint());
+document.querySelectorAll('.dirbtn').forEach(b=>{
+  b.addEventListener('click', ()=> setDirection(b.dataset.dir));
+});
+difficultySel.addEventListener('change', ()=> newPuzzle());
+
+makeGrid();
+newPuzzle();
+
+/* Accessibility: keyboard support to toggle guesses via arrow keys + space.
+   Focus cycles on grid container, arrow moves, space toggles guess.
+*/
+let focused = {r:0,c:0};
+gridEl.tabIndex = 0;
+gridEl.addEventListener('keydown', (e)=>{
+  const key = e.key;
+  if(key.startsWith('Arrow')){
+    e.preventDefault();
+    if(key === 'ArrowUp') focused.r = Math.max(0, focused.r-1);
+    if(key === 'ArrowDown') focused.r = Math.min(GRID-1, focused.r+1);
+    if(key === 'ArrowLeft') focused.c = Math.max(0, focused.c-1);
+    if(key === 'ArrowRight') focused.c = Math.min(GRID-1, focused.c+1);
+    focusCell(focused.r, focused.c);
+  } else if(key === ' ' || key === 'Enter'){
+    e.preventDefault();
+    toggleGuess(focused.r, focused.c);
+  }
+});
+function focusCell(r,c){
+  const prev = gridEl.querySelector('.cell.focus');
+  if(prev) prev.classList.remove('focus');
+  const cell = gridEl.querySelector('.cell[data-r="'+r+'"][data-c="'+c+'"]');
+  if(cell){
+    cell.classList.add('focus');
+    cell.style.outline = '3px solid rgba(124,92,255,0.2)';
+    setTimeout(()=> cell.style.outline = '', 600);
+  }
+}
+gridEl.addEventListener('click', ()=> gridEl.focus());
+
+</script>
+</body>
+</html>
